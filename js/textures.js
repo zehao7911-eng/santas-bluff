@@ -12,8 +12,9 @@ function createCandleParlorEnvMap(renderer) {
   pmrem.compileEquirectangularShader();
 
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color('#0f090c');
+  envScene.background = new THREE.Color('#090507');
 
+  // Rich candlelit dark Victorian parlor envMap — zero pale overhead sky washout!
   const dome = new THREE.Mesh(
     new THREE.SphereGeometry(20, 24, 16),
     new THREE.ShaderMaterial({
@@ -22,17 +23,17 @@ function createCandleParlorEnvMap(renderer) {
       fragmentShader: `
         varying vec3 vDir;
         void main() {
-          vec3 top = vec3(0.14, 0.22, 0.38);
-          vec3 mid = vec3(0.24, 0.12, 0.09);
-          vec3 bot = vec3(0.06, 0.12, 0.09);
+          vec3 top = vec3(0.03, 0.04, 0.08);
+          vec3 mid = vec3(0.14, 0.06, 0.04);
+          vec3 bot = vec3(0.03, 0.06, 0.04);
           float h = vDir.y * 0.5 + 0.5;
-          vec3 col = mix(bot, mid, smoothstep(0.12, 0.50, h));
-          col = mix(col, top, smoothstep(0.54, 0.94, h));
-          float c1 = pow(max(0.0, dot(vDir, normalize(vec3(0.62, 0.35, 0.68)))), 14.0);
-          float c2 = pow(max(0.0, dot(vDir, normalize(vec3(-0.62, 0.35, 0.68)))), 14.0);
-          col += vec3(3.2, 2.0, 0.96) * (c1 + c2 * 0.85);
-          float moon = pow(max(0.0, dot(vDir, normalize(vec3(0.0, 0.62, -0.78)))), 14.0);
-          col += vec3(1.4, 2.1, 3.2) * moon;
+          vec3 col = mix(bot, mid, smoothstep(0.12, 0.48, h));
+          col = mix(col, top, smoothstep(0.52, 0.94, h));
+          float c1 = pow(max(0.0, dot(vDir, normalize(vec3(0.68, 0.25, 0.68)))), 18.0);
+          float c2 = pow(max(0.0, dot(vDir, normalize(vec3(-0.68, 0.25, 0.68)))), 18.0);
+          col += vec3(2.4, 1.35, 0.52) * (c1 + c2 * 0.85);
+          float moon = pow(max(0.0, dot(vDir, normalize(vec3(0.0, 0.45, -0.88)))), 22.0);
+          col += vec3(0.55, 0.95, 1.65) * moon;
           gl_FragColor = vec4(col, 1.0);
         }
       `,
@@ -40,21 +41,30 @@ function createCandleParlorEnvMap(renderer) {
   );
   envScene.add(dome);
 
+  // Warm fireplace/chandelier brass glint panels (rich gold reflections, zero flat glare!)
   const keyPanel = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.5, 4.0),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffebb8').multiplyScalar(2.8), side: THREE.DoubleSide })
+    new THREE.PlaneGeometry(4.2, 3.0),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd084').multiplyScalar(1.95), side: THREE.DoubleSide })
   );
-  keyPanel.position.set(5.5, 7.5, 7.0);
+  keyPanel.position.set(6.5, 6.2, 7.5);
   keyPanel.lookAt(0, 0, 0);
   envScene.add(keyPanel);
 
-  const coolPanel = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.5, 6.0),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color('#8ec8ff').multiplyScalar(2.1), side: THREE.DoubleSide })
+  const warmSidePanel = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.8, 3.0),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffaa50').multiplyScalar(1.35), side: THREE.DoubleSide })
   );
-  coolPanel.position.set(-5.0, 6.0, -5.0);
-  coolPanel.lookAt(0, 0, 0);
-  envScene.add(coolPanel);
+  warmSidePanel.position.set(-7.2, 4.2, 5.5);
+  warmSidePanel.lookAt(0, 0, 0);
+  envScene.add(warmSidePanel);
+
+  const coolRimPanel = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.6, 4.2),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color('#5a98e6').multiplyScalar(0.75), side: THREE.DoubleSide })
+  );
+  coolRimPanel.position.set(-3.5, 4.5, -8.0);
+  coolRimPanel.lookAt(0, 0, 0);
+  envScene.add(coolRimPanel);
 
   const rt = pmrem.fromScene(envScene, 0.03);
   pmrem.dispose();
@@ -130,56 +140,58 @@ function createRouletteDialTex() {
   const g = c.getContext('2d');
   const cx = 256, cy = 256;
 
-  // Deep lacquered mahogany radial starburst dial
+  // Deep heirloom lacquered walnut & burgundy starburst roulette dial (zero washed-out glare!)
   const rad = g.createRadialGradient(cx, cy, 18, cx, cy, 252);
-  rad.addColorStop(0, '#5a2414');
-  rad.addColorStop(0.55, '#3b150b');
-  rad.addColorStop(0.88, '#280d07');
-  rad.addColorStop(1, '#1a0804');
+  rad.addColorStop(0, '#46180d');
+  rad.addColorStop(0.50, '#2a0d07');
+  rad.addColorStop(0.86, '#1a0704');
+  rad.addColorStop(1, '#100402');
   g.fillStyle = rad;
   g.fillRect(0, 0, 512, 512);
 
-  // Alternating marquetry wood wedges + engraved brass spoke inlays!
+  // Alternating classic crimson-mahogany & deep emerald-walnut inlaid casino wedges!
   for (let i = 0; i < 12; i++) {
     const a0 = (i / 12) * Math.PI * 2;
     const a1 = ((i + 1) / 12) * Math.PI * 2;
-    g.fillStyle = i % 2 === 0 ? 'rgba(130, 54, 24, 0.28)' : 'rgba(18, 6, 4, 0.25)';
+    g.fillStyle = i % 2 === 0 ? 'rgba(168, 22, 34, 0.56)' : 'rgba(14, 82, 52, 0.58)';
     g.beginPath();
     g.moveTo(cx, cy);
-    g.arc(cx, cy, 244, a0, a1);
+    g.arc(cx, cy, 240, a0, a1);
     g.closePath();
     g.fill();
 
-    g.strokeStyle = 'rgba(242, 204, 108, 0.58)';
-    g.lineWidth = 2.5;
+    g.strokeStyle = 'rgba(252, 212, 108, 0.85)';
+    g.lineWidth = 2.8;
     g.beginPath();
-    g.moveTo(cx + Math.cos(a0) * 56, cy + Math.sin(a0) * 56);
+    g.moveTo(cx + Math.cos(a0) * 58, cy + Math.sin(a0) * 58);
     g.lineTo(cx + Math.cos(a0) * 238, cy + Math.sin(a0) * 238);
     g.stroke();
   }
 
-  // Concentric engraved gold rings + 60 roulette degree ticks!
-  [64, 152, 224, 238].forEach((r, idx) => {
-    g.strokeStyle = idx >= 2 ? 'rgba(248, 214, 118, 0.82)' : 'rgba(232, 190, 96, 0.42)';
-    g.lineWidth = idx === 3 ? 4 : 2;
+  // Concentric burnished gold rings + 60 roulette degree ticks!
+  [64, 152, 220, 238].forEach((r, idx) => {
+    g.strokeStyle = idx >= 2 ? 'rgba(252, 218, 120, 0.90)' : 'rgba(238, 194, 92, 0.54)';
+    g.lineWidth = idx === 3 ? 4.5 : 2.2;
     g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
   });
 
   for (let i = 0; i < 60; i++) {
     const a = (i / 60) * Math.PI * 2;
-    const inner = i % 5 === 0 ? 216 : 226;
-    g.strokeStyle = 'rgba(255, 226, 134, 0.72)';
-    g.lineWidth = i % 5 === 0 ? 2.5 : 1.2;
+    const inner = i % 5 === 0 ? 214 : 226;
+    g.strokeStyle = 'rgba(255, 226, 134, 0.82)';
+    g.lineWidth = i % 5 === 0 ? 2.6 : 1.3;
     g.beginPath();
     g.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
     g.lineTo(cx + Math.cos(a) * 236, cy + Math.sin(a) * 236);
     g.stroke();
   }
 
-  // Engraved Roman numerals I..VI around the 6 gift sockets!
+  // Bold Engraved 24k Gold Roman Numerals I..VI with crisp dark inlaid bevels!
   const romans = ['I', 'II', 'III', 'IV', 'V', 'VI'];
-  g.fillStyle = '#fae08e';
-  g.font = '900 22px Georgia, serif';
+  g.fillStyle = '#ffdf6c';
+  g.strokeStyle = 'rgba(26, 8, 4, 0.90)';
+  g.lineWidth = 4;
+  g.font = '900 28px Georgia, serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   for (let i = 0; i < 6; i++) {
@@ -187,6 +199,7 @@ function createRouletteDialTex() {
     g.save();
     g.translate(cx + Math.cos(a) * 116, cy + Math.sin(a) * 116);
     g.rotate(a + Math.PI / 2);
+    g.strokeText(romans[i], 0, 0);
     g.fillText(romans[i], 0, 0);
     g.restore();
   }
@@ -280,40 +293,40 @@ function createNutcrackerFaceTex() {
   const c = makeCanvas(512, 512);
   const g = c.getContext('2d');
 
-  // Warm hand-turned lacquered maple wood skin base with subtle grain!
+  // Rich warm antique carved-maple toy wood skin with deep chiaroscuro shading!
   const grad = g.createLinearGradient(0, 0, 0, 512);
-  grad.addColorStop(0, '#f4c69a');
-  grad.addColorStop(0.55, '#ebba8b');
-  grad.addColorStop(1, '#d8a070');
+  grad.addColorStop(0, '#dfa572');
+  grad.addColorStop(0.55, '#d69763');
+  grad.addColorStop(1, '#ba7946');
   g.fillStyle = grad;
   g.fillRect(0, 0, 512, 512);
 
   for (let x = 0; x < 512; x += 4) {
-    g.fillStyle = x % 8 === 0 ? 'rgba(130,70,25,0.045)' : 'rgba(255,240,215,0.03)';
+    g.fillStyle = x % 8 === 0 ? 'rgba(92,42,12,0.065)' : 'rgba(255,232,198,0.035)';
     g.fillRect(x, 0, 2, 512);
   }
 
-  // Painted vintage toy blush gradients on cheeks (centered around u = 0.5)
+  // Rich vintage crimson painted cheek medallions
   [-62, 62].forEach((ox) => {
-    const r = g.createRadialGradient(256 + ox, 275, 4, 256 + ox, 275, 38);
-    r.addColorStop(0, 'rgba(222, 62, 74, 0.72)');
-    r.addColorStop(0.6, 'rgba(222, 62, 74, 0.28)');
-    r.addColorStop(1, 'rgba(222, 62, 74, 0)');
+    const r = g.createRadialGradient(256 + ox, 275, 4, 256 + ox, 275, 40);
+    r.addColorStop(0, 'rgba(208, 42, 56, 0.78)');
+    r.addColorStop(0.58, 'rgba(208, 42, 56, 0.34)');
+    r.addColorStop(1, 'rgba(208, 42, 56, 0)');
     g.fillStyle = r;
-    g.beginPath(); g.arc(256 + ox, 275, 38, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(256 + ox, 275, 40, 0, Math.PI * 2); g.fill();
   });
 
-  // Subtle carved eye-socket shading & nose bridge shadow
+  // Dramatic carved walnut eye-socket shadows (Inscryption intensity!)
   [-36, 36].forEach((ox) => {
-    const r = g.createRadialGradient(256 + ox, 212, 8, 256 + ox, 212, 30);
-    r.addColorStop(0, 'rgba(90, 42, 20, 0.34)');
-    r.addColorStop(1, 'rgba(90, 42, 20, 0)');
+    const r = g.createRadialGradient(256 + ox, 212, 8, 256 + ox, 212, 34);
+    r.addColorStop(0, 'rgba(64, 24, 10, 0.56)');
+    r.addColorStop(1, 'rgba(64, 24, 10, 0)');
     g.fillStyle = r;
-    g.beginPath(); g.arc(256 + ox, 212, 30, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(256 + ox, 212, 34, 0, Math.PI * 2); g.fill();
   });
 
-  // Vintage vertical carved sideburn lines on left/right temples
-  g.fillStyle = 'rgba(255, 250, 240, 0.85)';
+  // Vintage carved white sideburns on temples
+  g.fillStyle = 'rgba(255, 248, 236, 0.90)';
   g.fillRect(138, 120, 32, 210);
   g.fillRect(342, 120, 32, 210);
 
