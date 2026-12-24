@@ -6,6 +6,16 @@ export class BluffAudio {
     this.ambienceTimer = null;
     this.ambStep = 0;
     this.ambStarted = false;
+    this.highTension = false;
+  }
+
+  setTensionMode(urgent) {
+    if (this.highTension === urgent) return;
+    this.highTension = urgent;
+    if (this.ambStarted) {
+      if (this.ambienceTimer) clearInterval(this.ambienceTimer);
+      this._scheduleAmbienceLoop();
+    }
   }
 
   ensureContext() {
@@ -26,18 +36,35 @@ export class BluffAudio {
     if (this.ambStarted) return;
     this.ensureContext();
     this.ambStarted = true;
-    // Subtle moody Nutcracker clockwork pizzicato pulse (mysterious & festive!)
+    this._scheduleAmbienceLoop();
+  }
+
+  _scheduleAmbienceLoop() {
     const bassNotes = [196.0, 233.08, 293.66, 233.08, 174.61, 220.0, 261.63, 220.0];
+    const intervalMs = this.highTension ? 330 : 460;
     this.ambienceTimer = window.setInterval(() => {
       if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
       const step = this.ambStep++;
-      // Soft clockwork escapement tick
-      this._tone(step % 2 === 0 ? 1180 : 940, 0, 0.025, 0.018, 'triangle');
+      this._tone(step % 2 === 0 ? (this.highTension ? 1320 : 1180) : 940, 0, 0.025, this.highTension ? 0.026 : 0.018, 'triangle');
       if (step % 2 === 0) {
         const f = bassNotes[(step / 2) % bassNotes.length];
-        this._tone(f, 0, 0.34, 0.036, 'sine');
+        this._tone(f, 0, 0.30, this.highTension ? 0.048 : 0.036, 'sine');
       }
-    }, 460);
+      if (this.highTension && step % 4 === 0) {
+        this._tone(78, 0, 0.14, 0.075, 'sine', 48);
+      }
+    }, intervalMs);
+  }
+
+  playMemorizeCues(niceCount, bombCount) {
+    if (!this.ctx || this.muted) return;
+    for (let i = 0; i < niceCount; i++) {
+      this._tone(880 + i * 110, i * 0.11, 0.22, 0.11, 'triangle');
+    }
+    const offset = niceCount * 0.11 + 0.08;
+    for (let j = 0; j < bombCount; j++) {
+      this._tone(165 - j * 14, offset + j * 0.12, 0.22, 0.13, 'sawtooth', 95);
+    }
   }
 
   toggleMute() {
