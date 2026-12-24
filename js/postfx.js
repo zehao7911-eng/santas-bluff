@@ -19,7 +19,7 @@ export class BluffPostFX {
     const vs = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
     this.brightMat = new THREE.ShaderMaterial({
-      uniforms: { tScene: { value: null }, uThresh: { value: 0.80 } },
+      uniforms: { tScene: { value: null }, uThresh: { value: 0.94 } },
       vertexShader: vs,
       fragmentShader: `
         uniform sampler2D tScene;
@@ -56,7 +56,7 @@ export class BluffPostFX {
       uniforms: {
         tScene: { value: null },
         tBloom: { value: null },
-        uBloomStr: { value: 0.46 },
+        uBloomStr: { value: 0.40 },
         uGoldFlash: { value: 0 },
         uSootFlash: { value: 0 },
         uFrostFlash: { value: 0 },
@@ -137,7 +137,7 @@ export class BluffPostFX {
     this.quadMesh.material = this.compMat;
     this.compMat.uniforms.tScene.value = this.sceneRT.texture;
     this.compMat.uniforms.tBloom.value = this.bloomA.texture;
-    this.compMat.uniforms.uBloomStr.value = reduced ? 0.0 : 0.46;
+    this.compMat.uniforms.uBloomStr.value = reduced ? 0.0 : 0.40;
     this.compMat.uniforms.uGoldFlash.value = goldFlash;
     this.compMat.uniforms.uSootFlash.value = sootFlash;
     this.compMat.uniforms.uFrostFlash.value = frostFlash;
