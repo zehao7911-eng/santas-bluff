@@ -35,6 +35,7 @@ const bannerLayer = document.getElementById('banner-layer');
 const dealerQuipEl = document.getElementById('dealer-quip');
 const spyBadge = document.getElementById('spy-badge');
 const turnText = document.getElementById('turn-text');
+const statusTension = document.getElementById('status-tension');
 const statusBow = document.getElementById('status-bow');
 const statusFreeze = document.getElementById('status-freeze');
 const firstTip = document.getElementById('first-tip');
@@ -78,9 +79,28 @@ scene.environment = textures.envMap;
 const audio = new BluffAudio();
 const parlor = new BluffParlor(scene, textures);
 
-// ---- 2D PROJECTED IMPACT POPUPS ----
+// ---- 2D PROJECTED IMPACT POPUPS & COMIC SOOT LENS SMUDGES ----
 const popups = [];
+const sootSmudges = [];
 const projVec = new THREE.Vector3();
+
+function spawnSootSmudges(count = 6) {
+  for (let i = 0; i < count; i++) {
+    const edgeBias = i % 2 === 0 ? (0.12 + Math.random() * 0.25) : (0.63 + Math.random() * 0.25);
+    sootSmudges.push({
+      x: stageW * (0.12 + Math.random() * 0.76),
+      y: stageH * (0.16 + Math.random() * 0.44),
+      r: 24 + Math.random() * 34,
+      life: 1.0 + Math.random() * 0.35,
+      maxLife: 1.35,
+      emberX: stageW * edgeBias,
+      emberY: stageH * (0.42 + Math.random() * 0.22),
+      emberVy: 42 + Math.random() * 55,
+      emberVx: (Math.random() - 0.5) * 38,
+    });
+  }
+  if (sootSmudges.length > 14) sootSmudges.splice(0, sootSmudges.length - 14);
+}
 
 function spawnPopup(worldPos, text, color = '#ffe896', big = false) {
   projVec.copy(worldPos).project(camera);
@@ -134,6 +154,7 @@ const state = {
   sootFlash: 0,
   frostFlash: 0,
   camShake: 0,
+  hitStop: 0,
   revealAngle: 0,
 };
 
@@ -226,6 +247,12 @@ function updateHud() {
   statusBow.classList.toggle('hidden', !state.doubleBowActive);
   statusFreeze.classList.toggle('hidden', !state.dealerFrozen);
 
+  const isFinalHeart = (state.playerHp === 1 || state.dealerHp === 1) && state.playerHp > 0 && state.dealerHp > 0 && state.phase !== 'reveal';
+  statusTension.classList.toggle('hidden', !isFinalHeart);
+  stageEl.classList.toggle('final-heart', isFinalHeart);
+  parlor.setFinalHeartTension(isFinalHeart);
+  audio.setTensionMode(isFinalHeart);
+
   const canAct = state.phase === 'player_turn';
   btnOpenSelf.disabled = !canAct;
   btnGiveDealer.disabled = !canAct;
@@ -278,8 +305,11 @@ async function startRound(roundNum) {
     ...Array(bombCount).fill('bomb'),
   ]);
   parlor.loadCarousel(state.chambers);
+  parlor.clearSpentTokens();
   parlor.syncDealerGadgetProps(state.dealerGadgets);
+  parlor.syncPlayerGadgetProps(state.playerGadgets);
   parlor.showAllBoxesOpen(true);
+  audio.playMemorizeCues(niceCount, bombCount);
   updateHud();
 
   const bombWord = bombCount === 1 ? 'COAL BOMB' : 'COAL BOMBS';
@@ -308,12 +338,18 @@ function startNewMatch() {
   state.sootFlash = 0;
   state.frostFlash = 0;
   state.camShake = 0;
+  state.hitStop = 0;
   state.camMode = 'table';
   popups.length = 0;
+  sootSmudges.length = 0;
   bannerLayer.innerHTML = '';
   dealerQuipEl.classList.add('hidden');
 
   parlor.syncHearts(MAX_HP, MAX_HP, null);
+  parlor.showVictoryChest(false);
+  parlor.setFinalHeartTension(false);
+  audio.setTensionMode(false);
+  stageEl.classList.remove('final-heart');
   parlor.setDealerFrozen(false);
   parlor.setDealerMood('idle', 0);
   parlor.dealerHat.position.set(0, 0.44, 0);
@@ -340,6 +376,7 @@ async function usePlayerGadget(idx) {
   state.firstActionDone = true;
   state.gadgetsUsedCount++;
   state.playerGadgets.splice(idx, 1);
+  parlor.syncPlayerGadgetProps(state.playerGadgets);
 
   if (gid === 'xray') {
     state.phase = 'animating';
@@ -396,6 +433,7 @@ async function usePlayerGadget(idx) {
     audio.playEject();
 
     const ejectedType = state.chambers[state.cursor];
+    parlor.addSpentToken(ejectedType);
     parlor.triggerEjectBox(state.cursor, () => {
       if (token !== state.runToken) return;
       spawnPopup(new THREE.Vector3(1.1, 1.35, 1.2), ejectedType === 'nice' ? 'EJECTED SAFE!' : 'EJECTED BOMB!', '#fff4d6', true);
@@ -433,6 +471,7 @@ async function resolveOpenBox(actor, recipient) {
   await new Promise((resolve) => {
     parlor.triggerOpenBox(slotIdx, recipient, isDouble, () => {
       if (token !== state.runToken) { resolve(); return; }
+      parlor.addSpentToken(type);
       if (type === 'nice') {
         const healed = isDouble && (recipient === 'player' ? state.playerHp < MAX_HP : state.dealerHp < MAX_HP);
         if (healed) {
@@ -461,6 +500,8 @@ async function resolveOpenBox(actor, recipient) {
         if (recipient === 'player') {
           state.playerHp = Math.max(0, state.playerHp - dmg);
           state.sootFlash = 1.0;
+          state.hitStop = isDouble ? 0.14 : 0.10;
+          spawnSootSmudges(isDouble ? 9 : 6);
           parlor.spawnPlayerExplosion();
           parlor.syncHearts(state.playerHp, state.dealerHp, 'player');
           parlor.setDealerMood('smug', 1.5);
@@ -471,6 +512,7 @@ async function resolveOpenBox(actor, recipient) {
         } else {
           state.dealerHp = Math.max(0, state.dealerHp - dmg);
           state.goldFlash = 0.78;
+          state.hitStop = isDouble ? 0.11 : 0.075;
           parlor.syncHearts(state.playerHp, state.dealerHp, 'dealer');
           parlor.setDealerMood(state.dealerHp <= 0 ? 'defeated' : 'blasted', 1.8);
           showDealerQuip(state.dealerHp <= 0 ? 'NOOO! MY GEARS!' : 'MY HAT!!');
@@ -555,6 +597,7 @@ async function runDealerTurn() {
       state.camMode = 'table';
       audio.playEject();
       const ejectedType = state.chambers[state.cursor];
+      parlor.addSpentToken(ejectedType);
       parlor.triggerEjectBox(state.cursor, () => {
         if (token !== state.runToken) return;
         spawnPopup(new THREE.Vector3(1.1, 1.35, 1.2), ejectedType === 'nice' ? 'DEALER EJECTED SAFE!' : 'DEALER EJECTED BOMB!', '#fff4d6', false);
@@ -609,6 +652,10 @@ async function runDealerTurn() {
 function finishMatch(playerWon) {
   state.phase = 'reveal';
   state.camMode = 'reveal';
+  parlor.setFinalHeartTension(false);
+  audio.setTensionMode(false);
+  stageEl.classList.remove('final-heart');
+  if (playerWon) parlor.showVictoryChest(true);
   document.body.classList.remove('state-playing');
   document.body.classList.add('state-reveal');
   spyBadge.classList.add('hidden');
@@ -660,6 +707,41 @@ btnSound.addEventListener('click', () => {
   iconSoundOff.classList.toggle('hidden', !muted);
 });
 
+// ---- DIRECT 3D NUTCRACKER POKE EASTER EGG ----
+const raycaster = new THREE.Raycaster();
+const ptrNdc = new THREE.Vector2();
+const POKE_QUIPS = [
+  "Don't poke the Dealer!",
+  'Mind the brass!',
+  'Feeling lucky?',
+  'Count your boxes...',
+  'Hands off the shako!',
+];
+let pokeIdx = 0;
+let lastPokeAt = 0;
+
+canvas.addEventListener('pointerdown', (ev) => {
+  if (state.phase === 'reveal') return;
+  const nowMs = performance.now();
+  if (nowMs - lastPokeAt < 420) return;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  ptrNdc.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+  ptrNdc.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(ptrNdc, camera);
+  const hits = raycaster.intersectObject(parlor.dealerGroup, true);
+  if (hits.length > 0) {
+    lastPokeAt = nowMs;
+    audio.ensureContext();
+    audio.startParlorAmbience();
+    audio.playDealerClack(true);
+    parlor.pokeDealer();
+    showDealerQuip(POKE_QUIPS[pokeIdx % POKE_QUIPS.length]);
+    pokeIdx++;
+    spawnPopup(new THREE.Vector3(0, 2.35, -1.75), 'CLACK!', '#ffe896', false);
+  }
+});
+
 // ---- RESPONSIVE PORTRAIT CAMERA & CINEMATIC DIRECTOR ----
 let adaptiveReduced = false;
 let postFX = null;
@@ -702,6 +784,33 @@ window.addEventListener('resize', handleResize);
 
 function renderFxCanvas(dt) {
   fxCtx.clearRect(0, 0, stageW, stageH);
+  // Comic soot lens smudges & drifting embers after player Coal Bomb blast
+  for (let i = sootSmudges.length - 1; i >= 0; i--) {
+    const s = sootSmudges[i];
+    s.life -= dt * 0.52;
+    s.emberX += s.emberVx * dt;
+    s.emberY -= s.emberVy * dt;
+    if (s.life <= 0) { sootSmudges.splice(i, 1); continue; }
+    const alpha = Math.min(1, s.life / s.maxLife);
+    fxCtx.save();
+    const grad = fxCtx.createRadialGradient(s.x, s.y, s.r * 0.14, s.x, s.y, s.r);
+    grad.addColorStop(0, `rgba(14, 10, 12, ${alpha * 0.62})`);
+    grad.addColorStop(0.58, `rgba(28, 20, 22, ${alpha * 0.34})`);
+    grad.addColorStop(1, 'rgba(18, 12, 14, 0)');
+    fxCtx.fillStyle = grad;
+    fxCtx.beginPath();
+    fxCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    fxCtx.fill();
+
+    // Glowing orange ember spark drifting upward
+    fxCtx.globalAlpha = Math.min(1, alpha * 1.4);
+    fxCtx.fillStyle = '#ff9838';
+    fxCtx.beginPath();
+    fxCtx.arc(s.emberX, s.emberY, 2.4, 0, Math.PI * 2);
+    fxCtx.fill();
+    fxCtx.restore();
+  }
+
   for (let i = popups.length - 1; i >= 0; i--) {
     const p = popups[i];
     p.life -= dt * 1.05;
@@ -743,12 +852,18 @@ function animate(now) {
     slowFrames = Math.max(0, slowFrames - 1);
   }
 
+  let simDt = dt;
+  if (state.hitStop > 0) {
+    state.hitStop = Math.max(0, state.hitStop - dt);
+    simDt = dt * 0.1;
+  }
+
   state.goldFlash = Math.max(0, state.goldFlash - dt * 2.0);
   state.sootFlash = Math.max(0, state.sootFlash - dt * 1.6);
   state.frostFlash = Math.max(0, state.frostFlash - dt * 1.8);
   state.camShake = Math.max(0, state.camShake - dt * 1.9);
 
-  parlor.update(dt, audio);
+  parlor.update(simDt, audio);
   renderFxCanvas(dt);
 
   // Dynamic Cinematic Camera Choreography!
