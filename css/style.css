@@ -396,10 +396,26 @@ body.state-reveal #spy-badge {
   white-space: nowrap;
 }
 
+#portrait-stage.final-heart {
+  box-shadow: 0 28px 76px rgba(0, 0, 0, 0.90), 0 0 0 2px rgba(236, 48, 62, 0.72), inset 0 0 42px rgba(220, 32, 46, 0.24);
+}
+
 .status-tag.frost {
   background: linear-gradient(90deg, #1672a8, #46b8e8);
   border-color: #c2f2ff;
   color: #f4fcff;
+}
+
+.status-tag.danger {
+  background: linear-gradient(90deg, #a8101c, #e63838);
+  border-color: #ffb2a2;
+  color: #fff2ec;
+  animation: tensionPulse 0.95s ease-in-out infinite;
+}
+
+@keyframes tensionPulse {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.07); }
 }
 
 .gadget-row {
