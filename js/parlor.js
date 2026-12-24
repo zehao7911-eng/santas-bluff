@@ -16,33 +16,53 @@ function createGothicWindowSkyMat() {
       varying vec2 vUv;
       uniform float uTime;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float snowLayer(vec2 uv, float scale, float speed, float size) {
+        vec2 p = vec2(uv.x * scale + sin(uv.y * 4.5 + uTime * 0.9) * 0.35, uv.y * scale * 1.25 + uTime * speed);
+        vec2 id = floor(p);
+        vec2 f = fract(p) - 0.5;
+        float h = hash(id);
+        if (h < 0.72) return 0.0;
+        vec2 jitter = (vec2(hash(id + 3.1), hash(id + 7.7)) - 0.5) * 0.45;
+        return smoothstep(size, size * 0.25, length(f - jitter));
+      }
       void main() {
         vec2 uv = vUv;
-        // Deep frosty Christmas Eve twilight blue-indigo sky gradient with warm moon halo!
-        vec3 bot = vec3(0.14, 0.24, 0.42);
-        vec3 top = vec3(0.04, 0.08, 0.20);
-        vec3 col = mix(bot, top, smoothstep(0.05, 0.92, uv.y));
-        // Soft silvery moon glow upper-left
-        float moon = exp(-length((uv - vec2(0.28, 0.74)) * vec2(1.0, 1.3)) * 5.2);
-        col += vec3(0.55, 0.74, 1.0) * moon * 0.75;
-        // Crisp twinkling stars + gentle drifting snow streaks outside window!
-        vec2 grid = floor(uv * vec2(26.0, 34.0));
-        float st = hash(grid);
-        if (st > 0.965) {
-          float tw = 0.55 + 0.45 * sin(uTime * 3.5 + st * 90.0);
-          col += vec3(1.0, 0.96, 0.85) * tw * 0.85;
+        // Deep frosty Christmas Eve midnight indigo sky gradient
+        vec3 bot = vec3(0.06, 0.13, 0.28);
+        vec3 top = vec3(0.015, 0.032, 0.095);
+        vec3 col = mix(bot, top, smoothstep(0.04, 0.92, uv.y));
+
+        // Silvery glowing crescent moon tucked cleanly inside upper-left Gothic arch!
+        vec2 mp = (uv - vec2(0.27, 0.64)) * vec2(1.0, 1.32);
+        float moonHalo = exp(-length(mp) * 5.5);
+        float moonDisc = smoothstep(0.088, 0.072, length(mp)) * (1.0 - smoothstep(0.080, 0.066, length(mp - vec2(0.036, 0.022))));
+        col += vec3(0.36, 0.62, 0.98) * moonHalo * 0.72 + vec3(1.0, 0.98, 0.92) * moonDisc * 1.45;
+
+        // Crisp bright circular twinkling Christmas Eve stars (ZERO square pixels!)
+        vec2 sGrid = uv * vec2(16.0, 22.0);
+        vec2 sId = floor(sGrid);
+        vec2 sF = fract(sGrid) - 0.5;
+        float st = hash(sId);
+        if (st > 0.84 && uv.y > 0.24) {
+          vec2 off = (vec2(hash(sId + 1.3), hash(sId + 5.9)) - 0.5) * 0.42;
+          float starDot = smoothstep(0.18, 0.02, length(sF - off));
+          float tw = 0.52 + 0.48 * sin(uTime * 3.4 + st * 80.0);
+          col += vec3(1.0, 0.96, 0.84) * starDot * tw * 1.75;
         }
-        // Soft falling snowflakes outside glass
-        vec2 snowUv = vec2(uv.x * 16.0 + sin(uv.y * 5.0 + uTime) * 0.35, uv.y * 20.0 + uTime * 1.4);
-        vec2 sId = floor(snowUv);
-        vec2 sF = fract(snowUv) - 0.5;
-        if (hash(sId) > 0.78) {
-          float d = smoothstep(0.24, 0.04, length(sF));
-          col += vec3(0.75, 0.88, 1.0) * d * 0.55;
-        }
+
+        // Distant snowy frosted alpine pine treeline silhouette along window bottom!
+        float ridge = 0.14 + 0.065 * abs(sin(uv.x * 16.0)) + 0.04 * abs(sin(uv.x * 35.0 + 1.2));
+        float isTree = smoothstep(ridge + 0.012, ridge - 0.008, uv.y);
+        col = mix(col, vec3(0.025, 0.065, 0.11), isTree * 0.95);
+
+        // Two smooth parallax layers of soft circular falling snowflakes!
+        float sn1 = snowLayer(uv, 11.0, 1.05, 0.16);
+        float sn2 = snowLayer(uv + vec2(0.37, 0.19), 18.0, 0.68, 0.12);
+        col += vec3(0.86, 0.94, 1.0) * (sn1 * 0.82 + sn2 * 0.52);
+
         // Subtle frosted glass corner rime
-        float edge = smoothstep(0.32, 0.68, length(uv - 0.5));
-        col += vec3(0.22, 0.36, 0.55) * edge * 0.28;
+        float edge = smoothstep(0.34, 0.74, length(uv - 0.5));
+        col += vec3(0.12, 0.22, 0.40) * edge * 0.22;
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -69,10 +89,10 @@ function createVolumetricBeamMat() {
       varying vec3 vNormalW;
       varying vec3 vViewDir;
       void main() {
-        float edgeFade = pow(abs(dot(normalize(vNormalW), normalize(vViewDir))), 1.6);
+        float edgeFade = pow(abs(dot(normalize(vNormalW), normalize(vViewDir))), 1.8);
         float vertFade = smoothstep(0.0, 0.45, vUv.y) * smoothstep(1.0, 0.25, vUv.y);
-        float a = edgeFade * vertFade * 0.13;
-        gl_FragColor = vec4(1.0, 0.86, 0.56, a);
+        float a = edgeFade * vertFade * 0.055;
+        gl_FragColor = vec4(1.0, 0.84, 0.52, a);
       }
     `,
     transparent: true,
@@ -150,6 +170,12 @@ export class BluffParlor {
     this.jawClackTimer = 0;
     this.dealerGazeTarget = { x: 0, y: 0 };
     this.dealerPropGroup = new THREE.Group();
+    this.playerPropGroup = new THREE.Group();
+    this.spentTrayGroup = new THREE.Group();
+    this.spentCount = 0;
+    this.finalHeartTension = false;
+    this.victoryChestVisible = false;
+    this.victoryChestT = 0;
 
     // Active 3D Gadget Prop Animations
     this.monocleAnim = { active: false, t: 0, isDealer: false };
@@ -174,59 +200,67 @@ export class BluffParlor {
         map: t.baize.map,
         bumpMap: t.baize.bumpMap,
         bumpScale: 0.025,
-        roughness: 0.88,
+        roughness: 0.90,
+        envMapIntensity: 0.22,
       }),
-      rouletteDial: new THREE.MeshPhysicalMaterial({
+      rouletteDial: new THREE.MeshStandardMaterial({
         map: t.rouletteDial,
-        roughness: 0.28,
-        metalness: 0.24,
-        clearcoat: 0.68,
-        clearcoatRoughness: 0.16,
+        roughness: 0.56,
+        metalness: 0.06,
+        envMapIntensity: 0.22,
       }),
       wainscot: new THREE.MeshStandardMaterial({
         map: t.wainscotWall,
-        roughness: 0.78,
+        roughness: 0.84,
+        envMapIntensity: 0.25,
       }),
       mahogany: new THREE.MeshStandardMaterial({
         map: t.mahogany.map,
         bumpMap: t.mahogany.bumpMap,
         bumpScale: 0.032,
-        roughness: 0.34,
-        metalness: 0.08,
+        roughness: 0.42,
+        metalness: 0.06,
+        envMapIntensity: 0.34,
       }),
       brass: new THREE.MeshPhysicalMaterial({
         map: t.brass,
         color: '#f8da80',
         roughness: 0.18,
         metalness: 0.92,
-        clearcoat: 0.5,
+        clearcoat: 0.45,
+        envMapIntensity: 1.25,
       }),
       hussarTunic: new THREE.MeshPhysicalMaterial({
         map: t.hussarTunic,
-        roughness: 0.36,
-        metalness: 0.12,
-        clearcoat: 0.42,
+        roughness: 0.42,
+        metalness: 0.08,
+        clearcoat: 0.22,
+        envMapIntensity: 0.32,
       }),
-      nutcrackerFace: new THREE.MeshPhysicalMaterial({
+      nutcrackerFace: new THREE.MeshStandardMaterial({
         map: t.nutcrackerFace,
-        roughness: 0.30,
-        clearcoat: 0.52,
-        clearcoatRoughness: 0.20,
+        roughness: 0.50,
+        metalness: 0.02,
+        envMapIntensity: 0.26,
       }),
       crimsonLacquer: new THREE.MeshPhysicalMaterial({
         color: '#b61425',
-        roughness: 0.20,
-        metalness: 0.08,
-        clearcoat: 0.82,
-        clearcoatRoughness: 0.12,
+        roughness: 0.28,
+        metalness: 0.06,
+        clearcoat: 0.48,
+        clearcoatRoughness: 0.22,
+        envMapIntensity: 0.40,
       }),
       velvetBurgundy: new THREE.MeshStandardMaterial({
         color: '#4e0d18',
-        roughness: 0.88,
+        roughness: 0.90,
+        envMapIntensity: 0.22,
       }),
       velvetBlack: new THREE.MeshStandardMaterial({
-        color: '#17151b',
-        roughness: 0.76,
+        color: '#07050b',
+        roughness: 0.96,
+        metalness: 0.0,
+        envMapIntensity: 0.10,
       }),
       whiteWood: new THREE.MeshPhysicalMaterial({
         color: '#fbf5ea',
@@ -304,11 +338,11 @@ export class BluffParlor {
   }
 
   _buildLighting() {
-    this.hemi = new THREE.HemisphereLight('#b6d4f8', '#2a120a', 0.56);
+    this.hemi = new THREE.HemisphereLight('#ffd8a8', '#1e0b08', 0.24);
     this.scene.add(this.hemi);
 
     // Dramatic warm chandelier spotlight pouring down onto the Brass Carousel & Nutcracker!
-    this.spot = new THREE.SpotLight('#ffebd0', 3.4, 24, Math.PI * 0.30, 0.58, 1.15);
+    this.spot = new THREE.SpotLight('#ffdfb4', 2.45, 24, Math.PI * 0.30, 0.58, 1.15);
     this.spot.position.set(0.5, 9.6, 4.0);
     this.spot.target.position.set(0, 0.4, -0.3);
     this.spot.castShadow = true;
@@ -318,17 +352,17 @@ export class BluffParlor {
     this.scene.add(this.spot.target);
 
     // Twin warm flickering candlelight points
-    this.candleLightL = new THREE.PointLight('#ff9836', 2.6, 11, 1.7);
+    this.candleLightL = new THREE.PointLight('#ff9634', 2.35, 11, 1.7);
     this.candleLightL.position.set(-1.92, 1.45, -1.78);
     this.scene.add(this.candleLightL);
 
-    this.candleLightR = new THREE.PointLight('#ff9836', 2.6, 11, 1.7);
+    this.candleLightR = new THREE.PointLight('#ff9634', 2.35, 11, 1.7);
     this.candleLightR.position.set(1.92, 1.45, -1.78);
     this.scene.add(this.candleLightR);
 
-    // Crisp sapphire moonlight rim streaming through the Gothic Snow-Window behind the Nutcracker!
-    this.moonRim = new THREE.DirectionalLight('#7cc0ff', 1.05);
-    this.moonRim.position.set(-1.2, 5.5, -6.5);
+    // Side-angled sapphire moonlight rim (off horizontal mirror vector so gift lids & dial stay pure rich ruby/walnut!)
+    this.moonRim = new THREE.DirectionalLight('#6cb2ff', 0.42);
+    this.moonRim.position.set(-5.6, 3.2, -5.2);
     this.scene.add(this.moonRim);
   }
 
@@ -338,33 +372,72 @@ export class BluffParlor {
     wall.position.set(0, 4.1, -5.0);
     this.root.add(wall);
 
-    // 2. GRAND ARCHED GOTHIC MULLIONED SNOW-WINDOW directly behind the Nutcracker!
+    // 2. GRAND POINTED GOTHIC ARCHED SNOW-WINDOW directly behind the Nutcracker!
     const winGroup = new THREE.Group();
-    winGroup.position.set(0, 3.15, -4.85);
+    winGroup.position.set(0, 2.58, -4.85);
     this.windowSkyMat = createGothicWindowSkyMat();
 
-    const winPane = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 4.4), this.windowSkyMat);
+    // True Pointed Gothic Lancet Arch Shape (base -1.80 -> spring +0.55 -> pointed crest +1.96!)
+    const archW = 1.62;
+    const archBot = -1.80;
+    const archSpring = 0.55;
+    const archTop = 1.96;
+    const archShape = new THREE.Shape();
+    archShape.moveTo(-archW, archBot);
+    archShape.lineTo(archW, archBot);
+    archShape.lineTo(archW, archSpring);
+    archShape.quadraticCurveTo(archW * 0.92, archTop - 0.30, 0, archTop);
+    archShape.quadraticCurveTo(-archW * 0.92, archTop - 0.30, -archW, archSpring);
+    archShape.closePath();
+
+    const paneGeo = new THREE.ShapeGeometry(archShape, 24);
+    const uvAttr = paneGeo.attributes.uv;
+    const posAttr = paneGeo.attributes.position;
+    for (let i = 0; i < posAttr.count; i++) {
+      const px = posAttr.getX(i);
+      const py = posAttr.getY(i);
+      uvAttr.setXY(i, (px + archW) / (archW * 2), (py - archBot) / (archTop - archBot));
+    }
+    uvAttr.needsUpdate = true;
+    const winPane = new THREE.Mesh(paneGeo, this.windowSkyMat);
     winGroup.add(winPane);
 
-    // Carved dark-mahogany Gothic window frame & mullions (cross-bars)
+    // Sculpted Mahogany & Gilded Brass Gothic Arch Frame Tubing along exact lancet outline!
+    const leftArchCurve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(-archW, archSpring, 0.08),
+      new THREE.Vector3(-archW * 0.92, archTop - 0.30, 0.08),
+      new THREE.Vector3(0, archTop, 0.08)
+    );
+    const rightArchCurve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(archW, archSpring, 0.08),
+      new THREE.Vector3(archW * 0.92, archTop - 0.30, 0.08),
+      new THREE.Vector3(0, archTop, 0.08)
+    );
+    [leftArchCurve, rightArchCurve].forEach((crv) => {
+      winGroup.add(new THREE.Mesh(new THREE.TubeGeometry(crv, 18, 0.11, 8, false), this.mats.mahogany));
+      const goldTrim = new THREE.Mesh(new THREE.TubeGeometry(crv, 18, 0.045, 8, false), this.mats.brass);
+      goldTrim.position.z = 0.06;
+      winGroup.add(goldTrim);
+    });
+    // Gothic Spire Finial at the pointed crest!
+    const crestGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), this.mats.brass);
+    crestGem.position.set(0, archTop + 0.04, 0.10);
+    winGroup.add(crestGem);
+
+    // Carved dark-mahogany side jambs, sill, and Gothic cross-mullions
     const frameBars = [
-      [0, 2.22, 3.45, 0.18],
-      [0, -2.22, 3.55, 0.24],
-      [-1.62, 0, 0.18, 4.55],
-      [1.62, 0, 0.18, 4.55],
-      [0, 0, 0.11, 4.4],
-      [0, 0.55, 3.2, 0.10],
-      [0, -0.80, 3.2, 0.10],
+      [0, archBot - 0.08, 3.55, 0.22],
+      [-archW, (archBot + archSpring) * 0.5, 0.18, archSpring - archBot + 0.10],
+      [archW, (archBot + archSpring) * 0.5, 0.18, archSpring - archBot + 0.10],
+      [0, (archBot + archTop) * 0.5, 0.09, archTop - archBot - 0.12],
+      [0, archSpring, 3.24, 0.10],
+      [0, -0.58, 3.24, 0.09],
     ];
     frameBars.forEach(([bx, by, bw, bh]) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.18), this.mats.mahogany);
       m.position.set(bx, by, 0.06);
       winGroup.add(m);
     });
-    // Arched brass crown molding framing top of window!
-    const winArch = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.10, 10, 32, Math.PI), this.mats.brass);
-    winArch.position.set(0, 2.15, 0.08);
-    winGroup.add(winArch);
     this.root.add(winGroup);
 
     // 3. Flanking Pleated Burgundy Velvet Curtains with Gold Tassels!
@@ -469,9 +542,9 @@ export class BluffParlor {
       this.root.add(cg);
     });
 
-    // 8. Storytelling Tabletop Details: Scattered Gold Chocolate Coins + Cozy Cocoa Mug on Front-Right Corner!
-    [[-1.95, 1.82], [-1.72, 1.96], [1.85, 1.92]].forEach(([cx, cz]) => {
-      const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.035, 16), this.mats.brass);
+    // 8. Storytelling Tabletop Details: Subtle Antique Gold Coins tucked near Rear-Right Corner
+    [[1.65, -0.82], [1.82, -0.62]].forEach(([cx, cz]) => {
+      const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.032, 16), this.mats.brass);
       coin.position.set(cx, 0.02, cz);
       this.root.add(coin);
     });
@@ -707,6 +780,18 @@ export class BluffParlor {
     cockade.position.set(0, 0.54, 0.65);
     this.dealerHat.add(cockade);
 
+    // Gleaming Royal Braided Golden Shako Chin-Chain + Brass Side Rosettes!
+    const chain = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.030, 8, 22, Math.PI), this.mats.brass);
+    chain.position.set(0, 0.44, 0.54);
+    chain.rotation.z = Math.PI;
+    chain.rotation.x = 0.24;
+    this.dealerHat.add(chain);
+    [-0.45, 0.45].forEach((rx) => {
+      const ros = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), this.mats.brass);
+      ros.position.set(rx, 0.44, 0.51);
+      this.dealerHat.add(ros);
+    });
+
     // Layered Crimson Feather Plume!
     for (let fp = 0; fp < 3; fp++) {
       const f = new THREE.Mesh(new THREE.SphereGeometry(0.14 - fp * 0.025, 12, 10), this.mats.crimsonLacquer);
@@ -744,6 +829,49 @@ export class BluffParlor {
     this.dealerGroup.add(this.iceBlock);
 
     this.root.add(this.dealerPropGroup);
+    this.root.add(this.playerPropGroup);
+
+    // Physical Brass-Trimmed Spent Chamber Tally Tray tucked 100% INSIDE 9:16 portrait view on the back-left flank!
+    this.trayAnchor = new THREE.Group();
+    this.trayAnchor.position.set(-1.68, 0.03, -0.82);
+    this.trayAnchor.rotation.y = 0.26;
+    const tray = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.055, 1.12), this.mats.mahogany);
+    this.trayAnchor.add(tray);
+    const trayRim = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.035, 1.18), this.mats.brass);
+    trayRim.position.y = -0.014;
+    this.trayAnchor.add(trayRim);
+    this.trayAnchor.add(this.spentTrayGroup);
+    this.root.add(this.trayAnchor);
+
+    // 3D Victory Golden Christmas Treasure Chest (Pops open from center hub when Player Wins!)
+    this.victoryChestGroup = new THREE.Group();
+    this.victoryChestGroup.position.set(0, 0.32, 0.15);
+    const chBase = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.52, 0.64), this.mats.mahogany);
+    chBase.position.y = 0.26;
+    this.victoryChestGroup.add(chBase);
+    const chBand = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.12, 0.68), this.mats.brass);
+    chBand.position.y = 0.26;
+    this.victoryChestGroup.add(chBand);
+    const chLock = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.20, 0.08), this.mats.goldGlow);
+    chLock.position.set(0, 0.44, 0.34);
+    this.victoryChestGroup.add(chLock);
+
+    this.victoryChestLid = new THREE.Group();
+    this.victoryChestLid.position.set(0, 0.52, -0.32);
+    const lidCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.92, 16, 1, false, 0, Math.PI), this.mats.crimsonLacquer);
+    lidCyl.rotation.z = Math.PI / 2;
+    lidCyl.position.set(0, 0, 0.32);
+    this.victoryChestLid.add(lidCyl);
+    this.victoryChestGroup.add(this.victoryChestLid);
+
+    // Heap of gleaming gold stars & emerald jewels overflowing inside the chest!
+    for (let gi = 0; gi < 7; gi++) {
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), gi % 2 === 0 ? this.mats.goldGlow : this.mats.emeraldHeart);
+      gem.position.set(-0.26 + (gi % 4) * 0.17, 0.54 + (gi % 2) * 0.08, -0.10 + Math.floor(gi / 4) * 0.18);
+      this.victoryChestGroup.add(gem);
+    }
+    this.victoryChestGroup.visible = false;
+    this.root.add(this.victoryChestGroup);
   }
 
   _buildBrassRouletteCarousel() {
@@ -751,8 +879,8 @@ export class BluffParlor {
     this.carouselBase.position.set(0, 0.02, 0.15);
     this.root.add(this.carouselBase);
 
-    // Carved Brushed-Brass Roulette Bowl Rim
-    const outerRing = new THREE.Mesh(new THREE.TorusGeometry(1.74, 0.11, 14, 48), this.mats.brass);
+    // Carved Brushed-Brass Roulette Bowl Rim (proportioned cleanly for 9:16 portrait side breathing room!)
+    const outerRing = new THREE.Mesh(new THREE.TorusGeometry(1.58, 0.10, 14, 48), this.mats.brass);
     outerRing.rotation.x = Math.PI / 2;
     outerRing.position.y = 0.08;
     this.carouselBase.add(outerRing);
@@ -762,22 +890,22 @@ export class BluffParlor {
     this.carouselBase.add(this.carouselGroup);
 
     const disc = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.66, 1.72, 0.14, 44),
+      new THREE.CylinderGeometry(1.50, 1.56, 0.14, 44),
       [this.mats.brass, this.mats.rouletteDial, this.mats.mahogany]
     );
     disc.receiveShadow = true;
     this.carouselGroup.add(disc);
 
     // Center Finial Brass Hub Spire
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 0.34, 20), this.mats.brass);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.32, 0.34, 20), this.mats.brass);
     hub.position.y = 0.20;
     this.carouselGroup.add(hub);
-    const hubStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.17, 0), this.mats.goldGlow);
+    const hubStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), this.mats.goldGlow);
     hubStar.position.y = 0.50;
     this.carouselGroup.add(hubStar);
     this.hubStar = hubStar;
 
-    // Exact Centered Active-Slot Golden Spotlight Ring directly beneath Front Box (x=0, z=1.18)!
+    // Exact Centered Active-Slot Golden Spotlight Ring directly beneath Front Box (x=0, z=1.08)!
     this.activeRingMat = new THREE.MeshBasicMaterial({
       color: new THREE.Color('#ffe884').multiplyScalar(1.65),
       transparent: true,
@@ -785,14 +913,14 @@ export class BluffParlor {
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    this.activeSlotRing = new THREE.Mesh(new THREE.RingGeometry(0.39, 0.46, 32), this.activeRingMat);
+    this.activeSlotRing = new THREE.Mesh(new THREE.RingGeometry(0.38, 0.45, 32), this.activeRingMat);
     this.activeSlotRing.rotation.x = -Math.PI / 2;
-    this.activeSlotRing.position.set(0, 0.18, 1.18);
+    this.activeSlotRing.position.set(0, 0.18, 1.08);
     this.carouselBase.add(this.activeSlotRing);
 
     // Sculpted Golden Pointer Arrow fixed at Front Rim pointing directly at Active Box!
     const pointer = new THREE.Group();
-    pointer.position.set(0, 0.22, 1.94);
+    pointer.position.set(0, 0.22, 1.80);
     const arrowCone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.36, 4), this.mats.goldGlow);
     arrowCone.rotation.x = -Math.PI / 2;
     arrowCone.rotation.y = Math.PI / 4;
@@ -958,18 +1086,18 @@ export class BluffParlor {
   _createSealedMysteryBox(type) {
     const g = new THREE.Group();
 
-    const bodyMat = new THREE.MeshPhysicalMaterial({
+    const bodyMat = new THREE.MeshStandardMaterial({
       map: this.t.giftWrap,
-      roughness: 0.32,
-      metalness: 0.16,
-      clearcoat: 0.48,
+      roughness: 0.44,
+      metalness: 0.05,
+      envMapIntensity: 0.22,
       transparent: true,
       opacity: 1.0,
     });
     const ribMat = new THREE.MeshPhysicalMaterial({
       map: this.t.brass,
       color: '#fae08c',
-      roughness: 0.20,
+      roughness: 0.22,
       metalness: 0.88,
       transparent: true,
       opacity: 1.0,
@@ -1005,6 +1133,13 @@ export class BluffParlor {
     lidMesh.position.set(0, 0.06, 0.30);
     lidMesh.castShadow = true;
     lidGroup.add(lidMesh);
+
+    // Sculpted brushed-brass corner studs on each mystery gift box lid!
+    [[-0.29, 0.02], [0.29, 0.02], [-0.29, 0.58], [0.29, 0.58]].forEach(([sx, sz]) => {
+      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), ribMat);
+      stud.position.set(sx, 0.11, sz);
+      lidGroup.add(stud);
+    });
 
     const stdBow = this._createBowMesh(ribMat, 0.85);
     stdBow.position.set(0, 0.17, 0.30);
@@ -1042,7 +1177,7 @@ export class BluffParlor {
     this.dealerHat.rotation.set(0, 0, 0);
 
     const count = chambers.length;
-    const rad = 1.18;
+    const rad = 1.08;
     for (let i = 0; i < count; i++) {
       const ang = (i / count) * Math.PI * 2;
       const built = this._createSealedMysteryBox(chambers[i]);
@@ -1201,8 +1336,88 @@ export class BluffParlor {
         c.rotation.z = Math.PI / 2;
         g.add(c);
       }
-      this.dealerPropGroup.add(g);
+    this.dealerPropGroup.add(g);
     });
+  }
+
+  syncPlayerGadgetProps(playerGadgets) {
+    while (this.playerPropGroup.children.length) {
+      this.playerPropGroup.remove(this.playerPropGroup.children[0]);
+    }
+    // Framed 100% INSIDE 390x844 mobile portrait viewport flanking the 3 Emerald Hearts with zero overlap or glare!
+    const coords = [
+      [-1.24, 2.38], [1.24, 2.38], [-1.44, 1.66], [1.44, 1.66],
+    ];
+    playerGadgets.slice(0, 4).forEach((gid, idx) => {
+      const g = new THREE.Group();
+      g.position.set(coords[idx][0], 0.14, coords[idx][1]);
+      // Carved matte mahogany coaster with subtle brass edge ring (ZERO spotlight bloom blowout!)
+      const coaster = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.042, 16), this.mats.mahogany);
+      coaster.position.y = -0.11;
+      g.add(coaster);
+      const coasterRim = new THREE.Mesh(new THREE.TorusGeometry(0.175, 0.018, 6, 18), this.mats.brass);
+      coasterRim.rotation.x = Math.PI / 2;
+      coasterRim.position.y = -0.10;
+      g.add(coasterRim);
+      if (gid === 'xray') {
+        const r = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.03, 8, 16), this.mats.brass);
+        r.rotation.x = Math.PI / 2;
+        g.add(r);
+      } else if (gid === 'bow') {
+        g.add(this._createBowMesh(this.mats.crimsonLacquer, 0.80));
+      } else if (gid === 'invert') {
+        g.add(new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.22, 10), this.mats.violetMagic));
+      } else if (gid === 'freeze') {
+        g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), this.mats.iceCrystal));
+      } else {
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.34, 8), this.mats.candyCane);
+        c.rotation.z = Math.PI / 2;
+        g.add(c);
+      }
+      this.playerPropGroup.add(g);
+    });
+  }
+
+  clearSpentTokens() {
+    while (this.spentTrayGroup.children.length) {
+      this.spentTrayGroup.remove(this.spentTrayGroup.children[0]);
+    }
+    this.spentCount = 0;
+  }
+
+  addSpentToken(type) {
+    const idx = this.spentCount++;
+    const z = -0.42 + idx * 0.17;
+    const mesh = type === 'nice'
+      ? new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), this.mats.goldGlow)
+      : new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 8), this.mats.coalBlack);
+    mesh.position.set(0, 0.11, z);
+    this.spentTrayGroup.add(mesh);
+  }
+
+  setFinalHeartTension(active) {
+    this.finalHeartTension = active;
+  }
+
+  showVictoryChest(show) {
+    this.victoryChestVisible = show;
+    this.victoryChestGroup.visible = show;
+    this.victoryChestT = 0;
+    if (show) {
+      this.victoryChestGroup.scale.setScalar(0.01);
+      this.victoryChestLid.rotation.x = 0;
+      this.spawnGoldBurst(new THREE.Vector3(0, 0.85, 0.15));
+    }
+  }
+
+  pokeDealer() {
+    if (this.dealerFrozen || this.dealerMood === 'defeated') return false;
+    this.jawClackTimer = 0.45;
+    this.dealerMood = 'smug';
+    this.dealerMoodTimer = 1.1;
+    this.dealerGazeTarget.x = 0;
+    this.dealerGazeTarget.y = 0.12;
+    return true;
   }
 
   syncHearts(playerHp, dealerHp, shatterSide = null) {
@@ -1306,14 +1521,27 @@ export class BluffParlor {
   update(dt, audioRef = null) {
     this.time += dt;
 
-    // 1. Living Parlor Atmosphere (Snow Window, Candlelight Flicker, Dust Motes, Bokeh)
+    // 1. Living Parlor Atmosphere (Snow Window, Candlelight Tension Flicker, Victory Chest, Dust Motes, Bokeh)
     if (this.windowSkyMat) this.windowSkyMat.uniforms.uTime.value = this.time;
-    this.candleLightL.intensity = 2.5 + Math.sin(this.time * 8.4) * 0.36 + Math.sin(this.time * 15.1) * 0.16;
-    this.candleLightR.intensity = 2.5 + Math.cos(this.time * 7.6) * 0.36 + Math.sin(this.time * 13.7) * 0.16;
+    const candleBase = this.finalHeartTension ? 3.5 : 2.3;
+    const spotTarget = this.finalHeartTension ? 1.55 : 2.45;
+    this.spot.intensity = THREE.MathUtils.lerp(this.spot.intensity, spotTarget, Math.min(1, dt * 3));
+    this.candleLightL.intensity = candleBase + Math.sin(this.time * 8.4) * 0.38 + Math.sin(this.time * 15.1) * 0.18;
+    this.candleLightR.intensity = candleBase + Math.cos(this.time * 7.6) * 0.38 + Math.sin(this.time * 13.7) * 0.18;
     for (const cf of this.candleFlames) {
-      const s = 0.92 + Math.sin(this.time * 12.2 + cf.phase) * 0.14;
+      const boost = this.finalHeartTension ? 1.24 : 1.0;
+      const s = (0.92 + Math.sin(this.time * 12.2 + cf.phase) * 0.14) * boost;
       cf.mesh.scale.set(0.66 * s, 1.55 * s, 0.66 * s);
       cf.mesh.position.y = cf.baseY + (s - 1) * 0.08;
+    }
+    if (this.victoryChestVisible) {
+      this.victoryChestT = Math.min(1, this.victoryChestT + dt * 2.2);
+      const pop = 1 + Math.sin(this.victoryChestT * Math.PI) * 0.22;
+      this.victoryChestGroup.scale.setScalar(this.victoryChestT * pop);
+      this.victoryChestLid.rotation.x = -Math.max(0, (this.victoryChestT - 0.35) / 0.65) * 1.65;
+      if (Math.random() < dt * 8) {
+        this._spawnBurst(new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.95, 0.15), 2, '#ffe884', false);
+      }
     }
     for (const bo of this.bokehOrbs) {
       const tw = 0.85 + Math.sin(this.time * 2.1 + bo.phase) * 0.22;
