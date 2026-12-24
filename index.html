@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#10080a" />
+  <title>SANTA'S BLUFF — 3D Christmas Roulette Duel</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body class="state-playing">
+  <div id="portrait-stage">
+    <canvas id="game-canvas" aria-label="Santa's Bluff 3D Victorian Parlor Duel"></canvas>
+    <canvas id="fx-canvas" aria-hidden="true"></canvas>
+
+    <!-- Bespoke Victorian Filigree Top Match Bar -->
+    <header id="hud-top">
+      <div class="hp-pill dealer-pill">
+        <span class="hp-who">
+          <svg class="mini-ico" viewBox="0 0 24 24"><path d="M3 18h18l-2-10-4.5 4L12 5l-2.5 7L5 8l-2 10z" fill="currentColor"/></svg>
+          DEALER
+        </span>
+        <div id="dealer-pips" class="pips">
+          <span class="pip ruby on"></span><span class="pip ruby on"></span><span class="pip ruby on"></span>
+        </div>
+      </div>
+
+      <div id="chamber-pill" class="chamber-pill">
+        <span id="round-tag" class="round-tag">R1</span>
+        <span class="cnt nice">
+          <svg class="mini-ico" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 8v13M3 12h18M12 8c-2-3.5-6-3-5-0.5s5 0.5 5 0.5 4 2 5-0.5-3-3-5 0.5z" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          <span id="count-nice">2</span>
+        </span>
+        <span class="cnt-sep">/</span>
+        <span class="cnt bomb">
+          <svg class="mini-ico" viewBox="0 0 24 24"><circle cx="11" cy="14" r="7" fill="currentColor"/><path d="M15 8l3-3M19 3l2 2M17 3l-1 2" stroke="#ffb668" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <span id="count-bomb">1</span>
+        </span>
+      </div>
+
+      <div class="hud-right">
+        <div class="hp-pill player-pill">
+          <span class="hp-who">YOU</span>
+          <div id="player-pips" class="pips">
+            <span class="pip emerald on"></span><span class="pip emerald on"></span><span class="pip emerald on"></span>
+          </div>
+        </div>
+        <button id="btn-sound" class="icon-btn" type="button" aria-label="Toggle Sound" aria-pressed="false" title="Toggle Sound">
+          <svg id="icon-sound-on" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Dramatic Event Banner -->
+    <div id="banner-layer" aria-live="polite"></div>
+
+    <!-- Nutcracker Dealer Reaction Quip -->
+    <div id="dealer-quip" class="hidden">"Heh... interesting..."</div>
+
+    <!-- Player-Only X-Ray Spy Readout Badge -->
+    <div id="spy-badge" class="hidden">X-RAY: COAL BOMB!</div>
+
+    <!-- Floating Round-1 Non-Blocking Micro Tip -->
+    <div id="first-tip" class="first-tip">Count Safe Gifts vs Coal Bombs · Use Gadgets or pick who opens!</div>
+
+    <!-- Bespoke Victorian Brass & Mahogany Command Deck -->
+    <section id="command-deck">
+      <div id="turn-strip" class="turn-strip">
+        <span id="turn-text">LOADING ROUND 1...</span>
+        <div class="status-chips">
+          <span id="status-freeze" class="status-tag frost hidden">FROZEN</span>
+          <span id="status-bow" class="status-tag hidden">2x BOW</span>
+        </div>
+      </div>
+
+      <!-- Dynamic Active Brass Gadget Medallions (Zero ugly EMPTY boxes!) -->
+      <div id="gadget-row" class="gadget-row"></div>
+
+      <!-- Twin High-Stakes Engraved Decision Plaques -->
+      <div id="choice-row" class="choice-row">
+        <button id="btn-open-self" class="action-btn self-btn" type="button" disabled>
+          <span class="btn-main">
+            <svg class="btn-ico" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 8v13M3 12h18M12 8c-2-3.5-6-3-5-0.5s5 0.5 5 0.5 4 2 5-0.5-3-3-5 0.5z" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            OPEN FOR YOU
+          </span>
+          <span class="btn-sub">Safe = Bonus Turn</span>
+        </button>
+        <button id="btn-give-dealer" class="action-btn dealer-btn" type="button" disabled>
+          <span class="btn-main">
+            <svg class="btn-ico" viewBox="0 0 24 24"><circle cx="11" cy="14" r="7" fill="currentColor"/><path d="M15 8l3-3M19 3l2 2M17 3l-1 2" stroke="#ffe09e" stroke-width="2.2" stroke-linecap="round"/></svg>
+            GIVE TO DEALER
+          </span>
+          <span class="btn-sub">Bomb = Blast Him</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Victory / Defeat Luxury Parlor Card -->
+    <section id="reveal-panel" class="hidden">
+      <div class="reveal-card">
+        <div class="reveal-header">
+          <div>
+            <div id="reveal-kicker" class="reveal-kicker">CHRISTMAS EVE DUEL COMPLETE</div>
+            <h2 id="reveal-headline" class="reveal-headline">MASTER BLUFF!</h2>
+          </div>
+          <div id="reveal-badge" class="rank-badge">WIN</div>
+        </div>
+        <p id="reveal-quip" class="reveal-quip">You outsmarted the Clockwork Nutcracker and claimed the Christmas Vault!</p>
+        <div class="reveal-stats">
+          <div class="stat-box"><span class="stat-k">ROUNDS</span><span id="stat-rounds" class="stat-v">1</span></div>
+          <div class="stat-box"><span class="stat-k">GADGETS</span><span id="stat-gadgets" class="stat-v">0</span></div>
+          <div class="stat-box"><span class="stat-k">HEARTS LEFT</span><span id="stat-hearts" class="stat-v">3/3</span></div>
+        </div>
+        <button id="btn-replay" type="button" class="cta-btn">PLAY AGAIN</button>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="./js/game.js"></script>
+</body>
+</html>
